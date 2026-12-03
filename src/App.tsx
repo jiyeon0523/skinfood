@@ -14,6 +14,7 @@ import selectedConcernImage from "@/imports/____.png"
 import selectedSnsImage from "@/imports/______-1.jpg"
 import heroPdrnMobileImage from "@/imports/hero-pdrn-mobile.png"
 import IngredientDetailPage from "@/pages/IngredientDetailPage"
+import { CartProvider, useCart } from "@/cart"
 
 const SkinTypePage = lazy(() => import("@/pages/SkinTypePage"))
 
@@ -135,12 +136,23 @@ function IconButton({ src, label }: IconButtonProps) {
 
 function Header() {
   const { pathname } = useLocation()
+  const { items, updateQuantity } = useCart()
   const aboutItemRef = useRef<HTMLDivElement>(null)
   const storyItemRef = useRef<HTMLDivElement>(null)
   const communityItemRef = useRef<HTMLDivElement>(null)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [openAccordion, setOpenAccordion] = useState<string | null>(
     "FOOD INGREDIENTS",
+  )
+  const [cartOpen, setCartOpen] = useState(false)
+  const [checkoutMessage, setCheckoutMessage] = useState("")
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [searchTerm, setSearchTerm] = useState("")
+  const cartCount = items.reduce((total, item) => total + item.quantity, 0)
+  const cartTotal = items.reduce(
+    (total, item) =>
+      total + Number(item.price.replace(/[^\d]/g, "")) * item.quantity,
+    0,
   )
   const navItems = [
     "ABOUT",
@@ -150,6 +162,14 @@ function Header() {
     "REVIEW",
     "COMMUNITY",
   ]
+  const normalizedSearch = searchTerm.trim().toLocaleLowerCase("ko-KR")
+  const searchResults = normalizedSearch
+    ? searchEntries.filter((entry) =>
+        `${entry.name} ${entry.description}`
+          .toLocaleLowerCase("ko-KR")
+          .includes(normalizedSearch),
+      )
+    : []
 
   useEffect(() => {
     let alignmentFrame = 0
@@ -267,17 +287,184 @@ function Header() {
             ))}
           </nav>
           <div className="header-utils">
-            <IconButton src="46b84.svg" label="검색" />
+            <button
+              className="icon-button"
+              type="button"
+              aria-label="검색"
+              aria-expanded={searchOpen}
+              onClick={() => setSearchOpen(true)}
+            >
+              <img src={`${A}/46b84.svg`} alt="" />
+            </button>
             <span className="desktop-util">
               <IconButton src="bfed7.svg" label="마이페이지" />
             </span>
-            <IconButton src="3d6b0.svg" label="장바구니" />
+            <button
+              className="icon-button cart-trigger"
+              type="button"
+              aria-label={`장바구니 ${cartCount}개`}
+              aria-expanded={cartOpen}
+              onClick={() => setCartOpen(true)}
+            >
+              <img src={`${A}/3d6b0.svg`} alt="" />
+              {cartCount > 0 && <span>{cartCount}</span>}
+            </button>
             <span className="desktop-util">
               <IconButton src="77e7c.svg" label="언어 선택" />
             </span>
           </div>
         </div>
       </header>
+
+      {searchOpen && (
+        <div
+          className="search-overlay"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setSearchOpen(false)
+          }}
+        >
+          <section
+            className="search-panel"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="search-title"
+          >
+            <div className="search-panel-heading">
+              <h2 id="search-title">무엇을 찾으세요?</h2>
+              <button
+                type="button"
+                onClick={() => setSearchOpen(false)}
+                aria-label="검색 닫기"
+              >
+                ×
+              </button>
+            </div>
+            <div className="search-input-wrap">
+              <input
+                type="search"
+                value={searchTerm}
+                onChange={(event) => setSearchTerm(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") setSearchOpen(false)
+                }}
+                placeholder="상품명이나 키워드를 입력하세요"
+                aria-label="검색어"
+                autoFocus
+              />
+              {searchTerm && (
+                <button
+                  type="button"
+                  onClick={() => setSearchTerm("")}
+                  aria-label="검색어 지우기"
+                >
+                  지우기
+                </button>
+              )}
+            </div>
+            <div className="search-results" aria-live="polite">
+              {!normalizedSearch ? (
+                <p>상품명이나 키워드를 검색해 보세요.</p>
+              ) : searchResults.length > 0 ? (
+                <ul>
+                  {searchResults.map((entry) => (
+                    <li key={`${entry.href}-${entry.name}`}>
+                      <a
+                        href={siteHref(entry.href)}
+                        onClick={() => setSearchOpen(false)}
+                      >
+                        <strong>{entry.name}</strong>
+                        <span>{entry.description}</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p>검색 결과가 없습니다.</p>
+              )}
+            </div>
+          </section>
+        </div>
+      )}
+
+      {cartOpen && (
+        <div
+          className="cart-overlay"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setCartOpen(false)
+          }}
+        >
+          <section
+            className="cart-panel"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cart-title"
+          >
+            <div className="cart-panel-heading">
+              <h2 id="cart-title">장바구니 ({cartCount})</h2>
+              <button
+                type="button"
+                onClick={() => setCartOpen(false)}
+                aria-label="장바구니 닫기"
+              >
+                ×
+              </button>
+            </div>
+            {items.length === 0 ? (
+              <p className="cart-empty">장바구니가 비어 있습니다.</p>
+            ) : (
+              <>
+                <ul className="cart-items">
+                  {items.map((item) => (
+                    <li className="cart-item" key={item.name}>
+                      {item.image && <img src={item.image} alt="" />}
+                      <div className="cart-item-details">
+                        <strong>{item.name}</strong>
+                        <span>{item.price}</span>
+                      </div>
+                      <div className="cart-quantity">
+                        <button
+                          type="button"
+                          aria-label={`${item.name} 수량 줄이기`}
+                          onClick={() => updateQuantity(item.name, -1)}
+                        >
+                          −
+                        </button>
+                        <span>{item.quantity}</span>
+                        <button
+                          type="button"
+                          aria-label={`${item.name} 수량 늘리기`}
+                          onClick={() => updateQuantity(item.name, 1)}
+                        >
+                          +
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+                <div className="cart-total">
+                  <strong>합계</strong>
+                  <strong>{cartTotal.toLocaleString("ko-KR")}원</strong>
+                </div>
+              </>
+            )}
+            <button
+              className="cart-purchase-button"
+              type="button"
+              disabled={items.length === 0}
+              onClick={() =>
+                setCheckoutMessage("결제 및 주문 기능은 아직 준비 중입니다.")
+              }
+            >
+              구매하기
+            </button>
+            {checkoutMessage && (
+              <p className="cart-checkout-message" role="status">
+                {checkoutMessage}
+              </p>
+            )}
+          </section>
+        </div>
+      )}
 
       <div
         className={`mobile-drawer ${mobileOpen ? "is-open" : ""}`}
@@ -401,16 +588,61 @@ const heroSlides = [
 
 function Hero() {
   const [slide, setSlide] = useState(0)
+  const [trackIndex, setTrackIndex] = useState(1)
+  const [trackTransition, setTrackTransition] = useState(true)
   const [playing, setPlaying] = useState(true)
+
+  const resetTrack = (index: number) => {
+    window.setTimeout(() => {
+      setTrackTransition(false)
+      setTrackIndex(index)
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => setTrackTransition(true))
+      })
+    }, 700)
+  }
 
   useEffect(() => {
     if (!playing) return
     const id = window.setInterval(
-      () => setSlide((value) => (value + 1) % heroSlides.length),
+      () => {
+        setSlide((value) => (value + 1) % heroSlides.length)
+        setTrackIndex((value) => {
+          const nextIndex = value + 1
+          if (nextIndex === heroSlides.length + 1) resetTrack(1)
+          return nextIndex
+        })
+      },
       5000,
     )
     return () => window.clearInterval(id)
   }, [playing])
+
+  const goToPrevious = () => {
+    setSlide((value) => (value === 0 ? heroSlides.length - 1 : value - 1))
+    if (trackIndex === 1) {
+      setTrackIndex(0)
+      resetTrack(heroSlides.length)
+    } else {
+      setTrackIndex(trackIndex - 1)
+    }
+  }
+
+  const goToNext = () => {
+    setSlide((value) => (value + 1) % heroSlides.length)
+    if (trackIndex === heroSlides.length) {
+      setTrackIndex(heroSlides.length + 1)
+      resetTrack(1)
+    } else {
+      setTrackIndex(trackIndex + 1)
+    }
+  }
+
+  const trackSlides = [
+    heroSlides[heroSlides.length - 1],
+    ...heroSlides,
+    heroSlides[0],
+  ]
 
   return (
     <section
@@ -419,20 +651,24 @@ function Hero() {
       aria-label="메인 배너"
     >
       <div
-        className="hero-track"
-        style={{ transform: `translateX(-${slide * 100}%)` }}
+        className={`hero-track${trackTransition ? "" : " no-transition"}`}
+        style={{ transform: `translateX(-${trackIndex * 100}%)` }}
       >
-        {heroSlides.map((item, index) => (
+        {trackSlides.map((item, trackPosition) => (
           <article
             className="hero-slide"
-            key={item.desktop}
-            aria-hidden={slide !== index}
+            key={`${item.desktop}-${trackPosition}`}
+            aria-hidden={
+              trackPosition === 0 ||
+              trackPosition === trackSlides.length - 1 ||
+              trackPosition - 1 !== slide
+            }
           >
             <picture>
               <source
                 media="(max-width: 767px)"
                 srcSet={
-                  index === 1
+                  (trackPosition - 1 + heroSlides.length) % heroSlides.length === 1
                     ? `${A}/hero-food-solution-mobile.png`
                     : item.mobile
                 }
@@ -440,7 +676,11 @@ function Hero() {
               <img src={`${A}/${item.desktop}`} alt="" />
             </picture>
             <div
-              className={index === 1 ? "hero-copy desktop-only" : "hero-copy"}
+              className={
+                (trackPosition - 1 + heroSlides.length) % heroSlides.length === 1
+                  ? "hero-copy desktop-only"
+                  : "hero-copy"
+              }
             >
               <p className="hero-kicker">{item.kicker}</p>
               <h1>{item.title}</h1>
@@ -448,7 +688,13 @@ function Hero() {
               <a
                 className="cta"
                 href={item.target}
-                tabIndex={slide === index ? undefined : -1}
+                tabIndex={
+                  trackPosition - 1 === slide &&
+                  trackPosition !== 0 &&
+                  trackPosition !== trackSlides.length - 1
+                    ? undefined
+                    : -1
+                }
               >
                 {item.button}
                 <span>→</span>
@@ -459,14 +705,14 @@ function Hero() {
       </div>
       <button
         className="hero-arrow prev"
-        onClick={() => setSlide((slide + 2) % 3)}
+        onClick={goToPrevious}
         aria-label="이전 배너"
       >
         <img src={`${A}/44132.svg`} alt="" />
       </button>
       <button
         className="hero-arrow next"
-        onClick={() => setSlide((slide + 1) % 3)}
+        onClick={goToNext}
         aria-label="다음 배너"
       >
         <img src={`${A}/243e8.svg`} alt="" />
@@ -475,7 +721,10 @@ function Hero() {
         {heroSlides.map((_, index) => (
           <button
             className={slide === index ? "active" : ""}
-            onClick={() => setSlide(index)}
+            onClick={() => {
+              setSlide(index)
+              setTrackIndex(index + 1)
+            }}
             key={index}
             aria-label={`${index + 1}번 배너`}
           />
@@ -685,8 +934,30 @@ const products: Product[] = [
   },
 ]
 
+const searchEntries = [
+  ...products.map((product) => ({
+    name: product.name,
+    description: product.text,
+    href: "/#products",
+  })),
+  {
+    name: "캐롯 카로틴 모이스트 이펙터",
+    description: "피부 속까지 수분 가득 진정 앰플",
+    href: "/#products",
+  },
+  ...Object.entries(ingredientRoutes).map(([name, href]) => ({
+    name,
+    description: "원료 상세 페이지",
+    href,
+  })),
+  { name: "진정", description: "피부 고민별 추천 제품", href: "/sub2_02_01" },
+  { name: "모공", description: "피부 고민별 추천 제품", href: "/sub2_02_02" },
+  { name: "수분", description: "피부 고민별 추천 제품", href: "/sub2_02_03" },
+]
+
 function Products() {
   const [cartMessage, setCartMessage] = useState("")
+  const { addItem } = useCart()
   const [likedProducts, setLikedProducts] = useState<Record<string, boolean>>(
     {},
   )
@@ -795,9 +1066,21 @@ function Products() {
                       className="product-web-cart"
                       type="button"
                       aria-label={`${item.name} 장바구니 담기`}
-                      onClick={() =>
+                      onClick={() => {
+                        addItem({
+                          name: item.name,
+                          price: item.price,
+                          image:
+                            index === 0
+                              ? selectedProductImage
+                              : index === 3
+                                ? selectedCreamImage
+                                : index === 4
+                                  ? selectedEffectorImage
+                                  : `${A}/${item.image}`,
+                        })
                         setCartMessage(`장바구니에 담았습니다: ${item.name}`)
-                      }
+                      }}
                     >
                       <img src={`${A}/cart-hover.png`} alt="" />
                     </button>
@@ -827,9 +1110,21 @@ function Products() {
                   className="product-cart-tab"
                   type="button"
                   aria-label={`${item.name} 장바구니 담기`}
-                  onClick={() =>
+                  onClick={() => {
+                    addItem({
+                      name: item.name,
+                      price: item.price,
+                      image:
+                        index === 0
+                          ? selectedProductImage
+                          : index === 3
+                            ? selectedCreamImage
+                            : index === 4
+                              ? selectedEffectorImage
+                              : `${A}/${item.image}`,
+                    })
                     setCartMessage(`장바구니에 담았습니다: ${item.name}`)
-                  }
+                  }}
                 >
                   <img src={`${A}/3d6b0.svg`} alt="" />
                   <span>담기</span>
@@ -1143,13 +1438,28 @@ function Footer() {
           ))}
         </div>
         <div className="footer-social">
-          <a href="#footer" aria-label="인스타그램">
+          <a
+            href="https://www.instagram.com/skinfood_official/"
+            aria-label="인스타그램"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
             <img src={`${A}/656f8.svg`} alt="" />
           </a>
-          <a href="#footer" aria-label="페이스북">
+          <a
+            href="https://www.facebook.com/skinfood"
+            aria-label="페이스북"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
             <img src={`${A}/a2c8a.svg`} alt="" />
           </a>
-          <a href="#footer" aria-label="유튜브">
+          <a
+            href="https://www.youtube.com/@skinfood_official"
+            aria-label="유튜브"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
             <img src={`${A}/6291d.svg`} alt="" />
           </a>
         </div>
@@ -1268,8 +1578,10 @@ function Site() {
 
 export default function App() {
   return (
-    <BrowserRouter basename={BASE || undefined}>
-      <Site />
-    </BrowserRouter>
+    <CartProvider>
+      <BrowserRouter basename={BASE || undefined}>
+        <Site />
+      </BrowserRouter>
+    </CartProvider>
   )
 }

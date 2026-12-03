@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, type PointerEvent } from "react"
+import { useCart } from "@/cart"
 
 type SkinTypeKey = "soothing" | "pore" | "moisture"
 
@@ -484,6 +485,7 @@ export default function SkinTypePage({ type }: { type: SkinTypeKey }) {
   const [sort, setSort] = useState("recommended")
   const [page, setPage] = useState(1)
   const [cartMessage, setCartMessage] = useState("")
+  const { addItem } = useCart()
   const bestDrag = useRef<{
     pointerId: number
     startX: number
@@ -493,6 +495,11 @@ export default function SkinTypePage({ type }: { type: SkinTypeKey }) {
   const suppressBestClick = useRef(false)
 
   const addToCart = (product: SkinProduct) => {
+    addItem({
+      name: product.name,
+      price: formatPrice(product.price),
+      image: product.image,
+    })
     setCartMessage(`장바구니에 담았습니다: ${product.name}`)
   }
 

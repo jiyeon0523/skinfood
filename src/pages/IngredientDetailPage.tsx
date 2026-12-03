@@ -1,5 +1,6 @@
 import { useRef, useState, type PointerEvent } from "react"
 import { useNavigate } from "react-router-dom"
+import { useCart } from "@/cart"
 
 type IngredientKey = "carrot" | "potato" | "blue" | "black"
 type Product = {
@@ -381,6 +382,7 @@ function ProductLine({ item }: { item: IngredientData }) {
   const tabs = Object.keys(item.tabs)
   const [tab, setTab] = useState(tabs[0])
   const [liked, setLiked] = useState<Record<string, boolean>>({})
+  const { addItem } = useCart()
   const track = useRef<HTMLDivElement>(null)
   const drag = useRef<{
     pointerId: number
@@ -464,12 +466,20 @@ function ProductLine({ item }: { item: IngredientData }) {
                 className={`detail-product-image ${product.image === `${I}/blue-products/33593.png` ? "has-white-background" : ""}`}
               >
                 <img src={product.image} alt={product.name} />
-                <span
+                <button
                   className="detail-cart-button"
-                  aria-hidden="true"
+                  type="button"
+                  aria-label={`${product.name} 장바구니 담기`}
+                  onClick={() =>
+                    addItem({
+                      name: product.name,
+                      price: product.price,
+                      image: product.image,
+                    })
+                  }
                 >
                   <img src={`${BASE}/assets/cart-hover.png`} alt="" />
-                </span>
+                </button>
                 <button
                   className={liked[product.name] ? "liked" : ""}
                   onClick={() =>
